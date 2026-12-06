@@ -120,7 +120,7 @@ const DICT: [string, string, string][] = [
   ['🥗', 'frutta-verdura', 'sedano,finocchio,finocchi,carciofo,carciofi,asparago,asparagi,ravanelli,rapa,barbabietola,germogli'],
   ['🥜', 'frutta-verdura', 'arachidi,noci,nocciole,mandorle,pistacchi,anacardi,pinoli,frutta secca'],
   // ---------- Vegan ----------
-  ['🌱', 'vegan', 'planted,beyond,tofu,seitan,tempeh,vuna,garden gourmet,unconventional,dream farm,wurstel veg,philadelphia veg,burger vegetale,burger vegano,vegan burger'],
+  ['🌱', 'vegan', 'planted,beyond,tofu,seitan,tempeh,vuna,veghini,garden gourmet,unconventional,dream farm,wurstel veg,philadelphia veg,burger vegetale,burger vegano,vegan burger,macinato vegetale,macinato veg,parmigiano vegano,formaggio vegano,lievito alimentare,lievito in scaglie'],
   ['🍔', 'vegan', 'burger'],
   ['🫘', 'vegan', 'hummus'],
   // ---------- Frigo ----------
