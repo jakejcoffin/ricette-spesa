@@ -78,6 +78,10 @@ export interface LoyaltyCard {
   emoji: string;
   order: number;
   note?: string;
+  /** Store website: its icon is used as the card logo. */
+  site?: string;
+  /** Uploaded logo (small data URL); wins over `site`. */
+  logo?: string;
 }
 
 export interface StoredImage {

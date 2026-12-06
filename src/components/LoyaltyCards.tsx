@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BarcodeFormat, LoyaltyCard } from '../data/types';
 import { Icon, Sheet } from './ui';
+import { compress, fileToDataUrl } from '../lib/image';
 
 export const CARD_COLORS = ['#1F3A2E', '#E5484D', '#F28C28', '#F6C445', '#3F9B5B', '#2F6FDB', '#6E56CF', '#D6409F', '#1E1F22', '#8A6A4F'];
 
@@ -20,10 +21,68 @@ function textColor(bg: string) {
   return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#1d2320' : '#ffffff';
 }
 
+/** Known chains → website, used to fetch the logo automatically from the store name. */
+const KNOWN_SITES: [RegExp, string][] = [
+  [/\bcoop\b/i, 'coop.it'],
+  [/esselunga/i, 'esselunga.it'],
+  [/conad/i, 'conad.it'],
+  [/carrefour/i, 'carrefour.it'],
+  [/\blidl\b/i, 'lidl.it'],
+  [/eurospin/i, 'eurospin.it'],
+  [/\baldi\b/i, 'aldi.it'],
+  [/\bpenny\b/i, 'penny.it'],
+  [/\bpam\b/i, 'pampanorama.it'],
+  [/despar|eurospar|\bspar\b/i, 'despar.it'],
+  [/famila/i, 'famila.it'],
+  [/bennet/i, 'bennet.com'],
+  [/\biper\b/i, 'iper.it'],
+  [/\bali\b|aliper/i, 'alisupermercati.it'],
+  [/\bpoli\b/i, 'gruppopoli.it'],
+  [/lafarmacia/i, 'lafarmacia.it'],
+  [/ikea/i, 'ikea.com'],
+  [/\buci\b/i, 'ucicinemas.it'],
+  [/decathlon/i, 'decathlon.it'],
+  [/tigot/i, 'tigota.it'],
+  [/acqua\s*&?\s*sapone/i, 'acquaesapone.it'],
+  [/leroy/i, 'leroymerlin.it'],
+  [/mediaworld/i, 'mediaworld.it'],
+  [/unieuro/i, 'unieuro.it'],
+  [/feltrinelli/i, 'lafeltrinelli.it'],
+  [/sephora/i, 'sephora.it'],
+  [/douglas/i, 'douglas.it'],
+  [/\bobi\b/i, 'obi-italia.it'],
+];
+
+export function guessSite(store: string) {
+  return KNOWN_SITES.find(([re]) => re.test(store))?.[1] ?? '';
+}
+
+function cleanSite(site: string) {
+  return site.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '');
+}
+
+export function logoSrc(card: Pick<LoyaltyCard, 'logo' | 'site'>) {
+  if (card.logo) return card.logo;
+  const site = card.site && cleanSite(card.site);
+  return site ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=128` : null;
+}
+
+/** Store logo in a white circle; falls back to the emoji (or initial) if there is none or it fails to load. */
+export function CardLogo({ card, size = 40 }: { card: LoyaltyCard; size?: number }) {
+  const src = logoSrc(card);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return (
+    <span className="card-logo" style={{ width: size, height: size, fontSize: size * 0.55 }}>
+      {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} /> : card.emoji || card.store[0]?.toUpperCase()}
+    </span>
+  );
+}
+
 export function CardTile({ card, onClick, compact }: { card: LoyaltyCard; onClick: () => void; compact?: boolean }) {
   return (
     <button className={'card-tile' + (compact ? ' compact' : '')} style={{ background: card.color, color: textColor(card.color) }} onClick={onClick}>
-      <span className="card-tile-emoji">{card.emoji || card.store[0]?.toUpperCase()}</span>
+      <CardLogo card={card} size={compact ? 34 : 40} />
       <span className="card-tile-store">{card.store}</span>
       {!compact && <span className="card-tile-num">•••• {card.number.slice(-4)}</span>}
     </button>
@@ -85,7 +144,7 @@ export function CardFullscreen({ card, onClose, onEdit }: { card: LoyaltyCard; o
           <Icon.close />
         </button>
         <div className="card-full-title">
-          <span style={{ fontSize: 34 }}>{card.emoji}</span>
+          <CardLogo card={card} size={56} />
           <h1>{card.store}</h1>
         </div>
         <button className="icon-btn" onClick={onEdit} aria-label="Modifica">
@@ -202,10 +261,47 @@ export function CardForm({ card, open, onClose, onSave, onDelete }: {
       <Sheet open={open && !scan} onClose={onClose} title={card ? 'Modifica carta' : 'Nuova carta fedeltà'}>
         <div className="field">
           <label>Supermercato / negozio</label>
+          <input
+            className="input"
+            placeholder="Es. Esselunga"
+            value={c.store}
+            onChange={(e) => {
+              const store = e.target.value;
+              // Follow the store name with a known website until the user types their own.
+              setC((p) => ({ ...p, store, site: !p.site || p.site === guessSite(p.store) ? guessSite(store) : p.site }));
+            }}
+          />
+        </div>
+        <div className="field">
+          <label>Logo</label>
           <div className="row">
-            <input className="input emoji-input" value={c.emoji} maxLength={4} onChange={(e) => set({ emoji: e.target.value })} aria-label="Emoji" />
-            <input className="input grow" placeholder="Es. Esselunga" value={c.store} onChange={(e) => set({ store: e.target.value })} />
+            <CardLogo card={c} size={46} />
+            <input
+              className="input grow"
+              inputMode="url"
+              placeholder="Sito del negozio, es. coop.it"
+              value={c.site ?? ''}
+              onChange={(e) => set({ site: e.target.value })}
+            />
+            <label className="btn sm soft" style={{ height: 46 }}>
+              {c.logo ? 'Cambia' : 'Carica'}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) set({ logo: await compress(await fileToDataUrl(f), 160, 40_000) });
+                }}
+              />
+            </label>
           </div>
+          {c.logo && (
+            <button className="small muted" style={{ alignSelf: 'flex-start', padding: '2px 4px' }} onClick={() => set({ logo: '' })}>
+              Usa il logo del sito invece dell’immagine caricata
+            </button>
+          )}
         </div>
         <div className="field">
           <label>Numero carta</label>
