@@ -232,17 +232,16 @@ export function useActions() {
       return count;
     },
     /**
-     * Re-guesses emoji and aisle for items left in "Altro", and for produce that is really a shelf product
-     * ("pomodoro passata" → Dispensa), e.g. after the dictionary learned new words.
+     * Re-guesses emoji and aisle for items left in "Altro" or in an aisle that no longer exists,
+     * e.g. after the dictionary learned new words. Items already in a real aisle are left where they are.
      */
     regroupOther() {
       const ops: Op[] = [];
+      const known = new Set(aisles.map((a) => a.id));
       for (const it of items) {
         const g = guess(it.name);
         if (!g || g.aisleId === FALLBACK_AISLE) continue;
-        const fromOther = it.aisleId === FALLBACK_AISLE;
-        const shelfProduce = it.aisleId === 'frutta-verdura' && g.aisleId === 'dispensa';
-        if (!fromOther && !shelfProduce) continue;
+        if (it.aisleId !== FALLBACK_AISLE && known.has(it.aisleId)) continue;
         const aisleId = validAisle(g.aisleId);
         ops.push({ type: 'update', col: 'items', id: it.id, data: { emoji: g.emoji, aisleId } });
         const c = catalog.find((x) => x.nameKey === it.nameKey);
