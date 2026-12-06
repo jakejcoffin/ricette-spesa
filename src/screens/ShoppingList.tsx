@@ -7,12 +7,15 @@ import { capitalize, nameKey, parseQty, plain } from '../lib/normalize';
 
 type View = 'columns' | 'list';
 
+const RECENT_MS = 10 * 60 * 1000;
+
 export default function ShoppingList() {
   const { items, aisles } = useData();
   const actions = useActions();
   const [view, setView] = useState<View>(() => (localStorage.getItem('rs-view') as View) || 'columns');
   const [editing, setEditing] = useState<Item | null>(null);
   const [menu, setMenu] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('rs-view', view);
@@ -46,7 +49,7 @@ export default function ShoppingList() {
           <h1 className="title">Lista spesa</h1>
           <p className="muted small">
             {open ? `${open} da prendere` : items.length ? 'Tutto preso! 🎉' : 'La lista è vuota'}
-            {done > 0 && ` · ${done} nel carrello`}
+            {done > 0 && ` · ${done} già presi`}
           </p>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -96,11 +99,32 @@ export default function ShoppingList() {
           >
             Svuota gli articoli presi ({done})
           </button>
+          <button
+            className="btn soft block"
+            onClick={() => {
+              setMenu(false);
+              setImporting(true);
+            }}
+          >
+            Importa una lista
+          </button>
+          <button
+            className="btn soft block"
+            onClick={() => {
+              const n = actions.regroupOther();
+              setMenu(false);
+              toast(n ? `Spostati ${n} articoli nel reparto giusto` : 'Nessun articolo da spostare');
+            }}
+          >
+            Sistema i reparti in automatico
+          </button>
           <a className="btn soft block" href="#/impostazioni" onClick={() => setMenu(false)}>
             Gestisci reparti e corsie
           </a>
         </div>
       </Sheet>
+
+      <ImportSheet open={importing} onClose={() => setImporting(false)} />
     </div>
   );
 }
@@ -108,7 +132,13 @@ export default function ShoppingList() {
 function AisleColumn({ aisle, items, onEdit, flat }: { aisle: Aisle; items: Item[]; onEdit: (i: Item) => void; flat?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useFlip(ref);
+  const [showDone, setShowDone] = useState(false);
   const open = items.filter((i) => !i.checked).length;
+  // Items ticked in the last few minutes stay visible (to undo a mistake); older ones fold into "Già presi".
+  const recent = Date.now() - RECENT_MS;
+  const visible = items.filter((i) => !i.checked || showDone || (i.checkedAt ?? 0) > recent);
+  const hidden = items.length - visible.length;
+  const doneCount = items.length - open;
   return (
     <section className={'aisle' + (flat ? ' flat' : '') + (open === 0 ? ' all-done' : '')}>
       <header className="aisle-head">
@@ -117,10 +147,18 @@ function AisleColumn({ aisle, items, onEdit, flat }: { aisle: Aisle; items: Item
         <span className="aisle-count">{open || '✓'}</span>
       </header>
       <div className="aisle-items" ref={ref}>
-        {items.map((it) => (
+        {visible.map((it) => (
           <ItemRow key={it.id} item={it} onEdit={() => onEdit(it)} />
         ))}
       </div>
+      {(hidden > 0 || showDone) && doneCount > 0 && (
+        <button className="done-toggle" onClick={() => setShowDone(!showDone)}>
+          <span>{showDone ? 'Nascondi i già presi' : `Già presi (${hidden})`}</span>
+          <span className={'done-chev' + (showDone ? ' up' : '')}>
+            <Icon.down />
+          </span>
+        </button>
+      )}
     </section>
   );
 }
@@ -138,7 +176,9 @@ function ItemRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
         <span className="item-emoji">{item.emoji}</span>
         <span className="item-text">
           <span className="item-name">{item.name}</span>
-          {item.qty && <span className="item-qty">{item.qty}</span>}
+          {(item.qty || item.note) && (
+            <span className="item-qty">{[item.qty, item.note].filter(Boolean).join(' · ')}</span>
+          )}
         </span>
         {initial && (
           <span className="who" title={household!.memberNames[who!]}>
@@ -331,6 +371,7 @@ function ItemEditor({ item, onClose }: { item: Item | null; onClose: () => void 
   const { updateItem, removeItem } = useActions();
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
+  const [note, setNote] = useState('');
   const [emoji, setEmoji] = useState('');
   const [aisleId, setAisleId] = useState('');
   const [picking, setPicking] = useState(false);
@@ -339,6 +380,7 @@ function ItemEditor({ item, onClose }: { item: Item | null; onClose: () => void 
     if (!item) return;
     setName(item.name);
     setQty(item.qty || '');
+    setNote(item.note || '');
     setEmoji(item.emoji);
     setAisleId(item.aisleId);
     setPicking(false);
@@ -347,7 +389,7 @@ function ItemEditor({ item, onClose }: { item: Item | null; onClose: () => void 
   if (!item) return null;
 
   const save = () => {
-    updateItem(item, { name: name.trim() || item.name, qty: qty.trim(), emoji, aisleId });
+    updateItem(item, { name: name.trim() || item.name, qty: qty.trim(), note: note.trim(), emoji, aisleId });
     onClose();
   };
 
@@ -360,6 +402,7 @@ function ItemEditor({ item, onClose }: { item: Item | null; onClose: () => void 
         <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} />
         <input className="input" style={{ width: 96 }} placeholder="Q.tà" value={qty} onChange={(e) => setQty(e.target.value)} />
       </div>
+      <input className="input" style={{ marginBottom: 14 }} placeholder="Nota (es. marca, senza glutine…)" value={note} onChange={(e) => setNote(e.target.value)} />
       {picking && (
         <div style={{ marginBottom: 16 }}>
           <EmojiPicker value={emoji} onChange={(e) => { setEmoji(e); setPicking(false); }} />
@@ -388,6 +431,75 @@ function ItemEditor({ item, onClose }: { item: Item | null; onClose: () => void 
           Salva
         </button>
       </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Import a pasted list (one item per line)                            */
+/* ------------------------------------------------------------------ */
+const EMOJI_RE = /[\p{Extended_Pictographic}‍️\u{1F3FB}-\u{1F3FF}]/gu;
+
+/** "Carote 500 g – bio" → { name: 'Carote', qty: '500 g', note: 'bio' }. Bullets and emoji are dropped. */
+function parseImportLines(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((raw) => {
+      let line = raw
+        .replace(EMOJI_RE, '')
+        .replace(/^\s*(?:[-*•▢☐◦·]|\[[ x]?\])\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      let note = '';
+      const m = line.match(/^(.*?)\s+[|–—-]\s+(.+)$/) ?? line.match(/^(.*?)\s*\{(.+)\}$/);
+      if (m) {
+        line = m[1].trim();
+        note = m[2].trim();
+      }
+      const { name, qty } = parseQty(line);
+      return { name: name.trim(), qty, note };
+    })
+    .filter((l) => l.name);
+}
+
+function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { importItems } = useActions();
+  const [text, setText] = useState('');
+  const [done, setDone] = useState(false);
+  const lines = useMemo(() => parseImportLines(text), [text]);
+  return (
+    <Sheet open={open} onClose={onClose} title="Importa una lista">
+      <p className="muted small" style={{ margin: '-6px 4px 12px' }}>
+        Incolla un articolo per riga (anche copiato da Promemoria o Note). Per una nota usa un trattino: <i>Bresaola – punta d’anca</i>.
+      </p>
+      <textarea
+        className="textarea"
+        style={{ minHeight: 180, marginBottom: 12 }}
+        placeholder={'Latte\nPane – integrale\n2 kg patate'}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button className={'pick-row' + (done ? ' on' : '')} style={{ marginBottom: 16 }} onClick={() => setDone(!done)}>
+        <span className="item-check">{done && <Icon.check />}</span>
+        <span className="grow" style={{ textAlign: 'left' }}>
+          Segna come già presi
+          <span className="muted small" style={{ display: 'block' }}>
+            Restano in fondo alla lista, da rileggere per la prossima spesa
+          </span>
+        </span>
+      </button>
+      <button
+        className="btn block"
+        disabled={!lines.length}
+        onClick={() => {
+          const n = importItems(lines, done);
+          toast(n ? `Importati ${n} articoli` : 'Erano già tutti in lista');
+          setText('');
+          onClose();
+        }}
+      >
+        Importa {lines.length || ''} articoli
+      </button>
     </Sheet>
   );
 }

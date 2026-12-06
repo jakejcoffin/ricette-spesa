@@ -45,7 +45,8 @@ export function Barcode({ card }: { card: Pick<LoyaltyCard, 'number' | 'format'>
           bcid: fmt.bcid,
           text: card.number.replace(/\s/g, ''),
           scale: 3,
-          height: fmt.id === 'qrcode' ? undefined : 14,
+          // bwip-js rejects an explicit `height: undefined`, so QR codes must not carry the key at all.
+          ...(fmt.id === 'qrcode' ? {} : { height: 14 }),
           includetext: false,
           paddingwidth: 6,
           paddingheight: 6,

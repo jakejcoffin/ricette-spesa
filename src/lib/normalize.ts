@@ -59,7 +59,8 @@ export function parseQty(input: string): { name: string; qty?: string } {
   const s = input.trim().replace(/\s+/g, ' ');
   const unit = '(?:kg|g|gr|hg|l|lt|ml|cl|pz|pezzi|conf|confezioni|vasetti|bottiglie|scatole|x)';
   const lead = new RegExp(`^((?:x\\s?)?\\d+(?:[.,]\\d+)?\\s?${unit}?)\\s+(.+)$`, 'i');
-  const trail = new RegExp(`^(.+?)\\s+((?:x\\s?)?\\d+(?:[.,]\\d+)?\\s?${unit}?)$`, 'i');
+  // At the end a number only counts as a quantity with a unit ("patate 2 kg", "latte x3"): "farina 00" stays a name.
+  const trail = new RegExp(`^(.+?)\\s+(x\\s?\\d+|\\d+(?:[.,]\\d+)?\\s?${unit})$`, 'i');
   let m = s.match(lead);
   if (m) return { name: m[2], qty: m[1] };
   m = s.match(trail);

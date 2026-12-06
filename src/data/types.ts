@@ -12,6 +12,7 @@ export interface Item {
   emoji: string;
   aisleId: string;
   qty?: string;
+  note?: string;
   checked: boolean;
   checkedAt?: number | null;
   createdAt: number;

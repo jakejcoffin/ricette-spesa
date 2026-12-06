@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Backend, Doc } from './backend';
+import type { Backend, Doc, Op } from './backend';
 import { useSession } from './session';
 import { FALLBACK_AISLE } from './seed';
 import type { Aisle, CatalogEntry, Ingredient, Item, LoyaltyCard, Recipe, StoredImage } from './types';
@@ -174,6 +174,82 @@ export function useActions() {
     },
     removeItem(item: Item) {
       b.remove('items', item.id);
+    },
+    /**
+     * Adds many items at once (e.g. pasted from another app). Items already on the list are skipped,
+     * except that importing them as "to buy" re-opens checked ones. Returns how many were added/re-opened.
+     */
+    importItems(lines: { name: string; qty?: string; note?: string }[], checked: boolean) {
+      const now = Date.now();
+      const ops: Op[] = [];
+      const seen = new Set<string>();
+      const catalogById = new Map(catalog.map((c) => [c.id, c]));
+      let count = 0;
+      lines.forEach((line, i) => {
+        const name = capitalize(line.name);
+        const key = nameKey(name);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        const existing = items.find((it) => it.nameKey === key);
+        if (existing) {
+          if (!checked && existing.checked) {
+            ops.push({ type: 'update', col: 'items', id: existing.id, data: { checked: false, checkedAt: null, checkedBy: null, createdAt: now } });
+            count++;
+          }
+          return;
+        }
+        const { emoji, aisleId } = suggest(name);
+        const cid = keyId(key);
+        const prev = catalogById.get(cid);
+        ops.push({
+          type: 'set',
+          col: 'catalog',
+          id: cid,
+          data: { name, nameKey: key, emoji, aisleId, useCount: (prev?.useCount ?? 0) + 1, lastUsed: now - i },
+        });
+        ops.push({
+          type: 'set',
+          col: 'items',
+          id: b.newId(),
+          data: {
+            name,
+            nameKey: key,
+            emoji,
+            aisleId,
+            qty: line.qty || '',
+            note: line.note || '',
+            checked,
+            // A day back, so imported history folds straight into "Già presi" instead of looking just ticked.
+            checkedAt: checked ? now - 86_400_000 - i : null,
+            checkedBy: checked ? uid : null,
+            createdAt: now - i,
+            createdBy: uid,
+          },
+        });
+        count++;
+      });
+      if (ops.length) b.batch(ops);
+      return count;
+    },
+    /**
+     * Re-guesses emoji and aisle for items left in "Altro", and for produce that is really a shelf product
+     * ("pomodoro passata" → Dispensa), e.g. after the dictionary learned new words.
+     */
+    regroupOther() {
+      const ops: Op[] = [];
+      for (const it of items) {
+        const g = guess(it.name);
+        if (!g || g.aisleId === FALLBACK_AISLE) continue;
+        const fromOther = it.aisleId === FALLBACK_AISLE;
+        const shelfProduce = it.aisleId === 'frutta-verdura' && g.aisleId === 'dispensa';
+        if (!fromOther && !shelfProduce) continue;
+        const aisleId = validAisle(g.aisleId);
+        ops.push({ type: 'update', col: 'items', id: it.id, data: { emoji: g.emoji, aisleId } });
+        const c = catalog.find((x) => x.nameKey === it.nameKey);
+        if (c) ops.push({ type: 'update', col: 'catalog', id: c.id, data: { emoji: g.emoji, aisleId } });
+      }
+      if (ops.length) b.batch(ops);
+      return ops.filter((o) => o.col === 'items').length;
     },
     clearChecked() {
       b.batch(items.filter((i) => i.checked).map((i) => ({ type: 'remove' as const, col: 'items' as const, id: i.id })));
