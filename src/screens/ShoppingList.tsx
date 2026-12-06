@@ -43,7 +43,7 @@ export default function ShoppingList() {
   const done = items.length - open;
 
   return (
-    <div className="shop">
+    <div className={'shop' + (items.length && view === 'columns' ? ' has-columns' : '')}>
       <header className="shop-head">
         <div>
           <h1 className="title">Lista spesa</h1>
@@ -204,7 +204,7 @@ function AddBar() {
   const [draft, setDraft] = useState<{ emoji: string; aisleId: string } | null>(null);
   const [pickEmoji, setPickEmoji] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const kb = useKeyboardOffset();
+  const vp = useVisualViewport();
 
   const parsed = parseQty(text);
   const q = plain(parsed.name);
@@ -261,11 +261,23 @@ function AddBar() {
   };
 
   const showPanel = focus && (q || suggestions.length > 0);
+  // On a phone, while the keyboard is up: hide the nav and keep the bar glued to the top of the keyboard,
+  // with the suggestions using only the space that is actually visible.
+  // Only once the keyboard is really up: moving the bar while the finger is still down would land the tap
+  // on whatever slid under it.
+  const typing = focus && TOUCH && vp.keyboard;
+  useEffect(() => {
+    document.body.classList.toggle('typing', typing);
+    return () => document.body.classList.remove('typing');
+  }, [typing]);
 
   return (
     <>
       {showPanel && <div className="addbar-scrim" onMouseDown={() => inputRef.current?.blur()} />}
-      <div className="addbar" style={kb > 0 ? { bottom: kb + 10 } : undefined}>
+      <div
+        className={'addbar' + (typing ? ' typing' : '')}
+        style={typing ? ({ bottom: vp.gap + 8, '--vvh': `${vp.height}px` } as React.CSSProperties) : undefined}
+      >
         {showPanel && (
           <div className="addbar-panel" onMouseDown={(e) => e.preventDefault()}>
             {!q && <p className="label" style={{ padding: '4px 6px 8px' }}>Aggiunti spesso</p>}
@@ -505,18 +517,40 @@ function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 /** Height of the on-screen keyboard (iOS keeps fixed elements behind it). */
-function useKeyboardOffset() {
-  const [kb, setKb] = useState(0);
+const TOUCH = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * Visible area above the on-screen keyboard. `gap` is how far the bottom of what you can see is from the
+ * bottom of the layout (fixed elements are placed against the layout): on iOS the keyboard does not shrink
+ * the page, it covers it and pans it up instead; on Android the page shrinks. `keyboard` works for both,
+ * comparing what is visible with the tallest the window has been.
+ */
+function useVisualViewport() {
+  const full = useRef(typeof window !== 'undefined' ? window.innerHeight : 0);
+  const read = () => {
+    const vv = window.visualViewport;
+    const height = Math.round(vv?.height ?? window.innerHeight);
+    full.current = Math.max(full.current, window.innerHeight);
+    const gap = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    return { gap, height, keyboard: full.current - height > 150 };
+  };
+  const [vp, setVp] = useState(read);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const on = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    const on = () => setVp(read());
+    const turn = () => {
+      full.current = 0;
+      setTimeout(on, 300);
+    };
     vv.addEventListener('resize', on);
     vv.addEventListener('scroll', on);
+    window.addEventListener('orientationchange', turn);
     return () => {
       vv.removeEventListener('resize', on);
       vv.removeEventListener('scroll', on);
+      window.removeEventListener('orientationchange', turn);
     };
   }, []);
-  return kb > 80 ? kb : 0;
+  return vp;
 }

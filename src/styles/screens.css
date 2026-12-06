@@ -18,8 +18,14 @@
 .tile-label { font-size: 13.5px; opacity: .7; }
 .tile-peek { display: flex; gap: 2px; font-size: 18px; flex-wrap: wrap; min-height: 22px; }
 .tile-title { margin-top: auto; font-size: 18px; font-weight: 600; }
-.card-strip { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 2px 18px 6px; margin: 0 -18px; scroll-snap-type: x proximity; }
+.card-strip {
+  display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding: 2px 18px 6px; margin: 0 -18px; scroll-padding-inline: 18px;
+}
 .card-strip::-webkit-scrollbar { display: none; }
+.card-strip > * { scroll-snap-align: none; }
+/* Safari drops the right padding of a scrolling flex row: a spacer keeps the last card off the edge. */
+.card-strip::after { content: ''; flex: 0 0 6px; }
 .local-note { margin-top: 28px; padding: 14px 16px; border-radius: 16px; background: var(--p-yellow); color: #6d560a; }
 
 /* ================= Loyalty cards ================= */
@@ -76,7 +82,13 @@
 .scanner-close { position: absolute; top: calc(var(--safe-t) + 16px); right: 16px; }
 
 /* ================= Shopping list ================= */
-.shop { padding: calc(var(--safe-t) + 26px) 0 calc(var(--nav-h) + var(--safe-b) + 96px); }
+.shop {
+  padding: calc(var(--safe-t) + 26px) 0 calc(var(--nav-h) + var(--safe-b) + 96px);
+  min-height: 100dvh; display: flex; flex-direction: column;
+}
+/* Columns fill the screen down to the bottom, so a sideways swipe works anywhere, not only on the cards. */
+.shop.has-columns { padding-bottom: 0; }
+.shop.has-columns .columns { flex: 1; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 96px); }
 .shop-head { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; margin-bottom: 16px; }
 .columns {
   display: flex; gap: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
@@ -154,6 +166,9 @@
   background: var(--surface); border-radius: 24px; padding: 8px; margin-bottom: 10px;
   box-shadow: 0 10px 40px rgba(20,30,25,.16); max-height: min(52dvh, 420px); overflow-y: auto; animation: up .2s ease;
 }
+/* While typing on a phone the nav is hidden and the bar sits right on the keyboard (see AddBar). */
+body.typing .bottom-nav { display: none; }
+.addbar.typing .addbar-panel { max-height: calc(var(--vvh, 100dvh) - 58px - 10px - 8px - var(--safe-t) - 16px); }
 .addbar-scrim { position: fixed; inset: 0; background: rgba(15,20,18,.18); z-index: 44; animation: fade .2s; }
 .sugg { display: flex; align-items: center; }
 .sugg-main { flex: 1; width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px; border-radius: 16px; text-align: left; font-size: 15.5px; min-width: 0; }
