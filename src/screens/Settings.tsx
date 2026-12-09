@@ -41,7 +41,7 @@ function HouseSection() {
           </div>
         </div>
         <p className="small muted">
-          <b>Modalità locale</b>: i dati sono salvati solo in questo browser. Per condividere lista, ricette e carte con Elisa
+          <b>Modalità locale</b>: i dati sono salvati solo in questo browser. Per condividere lista, ricette e carte con altre persone
           bisogna configurare Firebase (gratuito): trovi la guida nel file README del progetto.
         </p>
       </section>

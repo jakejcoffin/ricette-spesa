@@ -330,7 +330,7 @@ export function CardForm({ card, open, onClose, onSave, onDelete }: {
         </div>
         <div className="field">
           <label>Nota (facoltativa)</label>
-          <input className="input" placeholder="Es. intestata a Elisa" value={c.note ?? ''} onChange={(e) => set({ note: e.target.value })} />
+          <input className="input" placeholder="Es. intestata a un familiare" value={c.note ?? ''} onChange={(e) => set({ note: e.target.value })} />
         </div>
         {c.number.trim() && (
           <div style={{ marginBottom: 16 }}>

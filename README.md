@@ -1,6 +1,6 @@
 # Ricette & Spesa
 
-Web app mobile-first per **lista della spesa**, **ricette** e **carte fedeltà**, condivisa tra Matteo ed Elisa.
+Web app mobile-first per **lista della spesa**, **ricette** e **carte fedeltà**, da condividere con chi vive con te.
 Gratuita: si ospita su GitHub Pages e salva i dati su Firebase (piano gratuito Spark).
 
 - **Lista spesa** a colonne per reparto/corsia, checklist (gli articoli presi scendono in fondo), barra in basso che
@@ -25,7 +25,7 @@ npm run dev
 
 Apri http://localhost:5199. Senza Firebase l'app gira in **modalità locale**: i dati restano solo in quel browser.
 
-## 2. Configurare Firebase (serve per condividere con Elisa)
+## 2. Configurare Firebase (serve per condividere i dati)
 
 1. Vai su <https://console.firebase.google.com> → **Aggiungi progetto** (Google Analytics non serve).
 2. **Build → Authentication → Inizia → Metodo di accesso → Google → Abilita** → Salva.
@@ -67,11 +67,11 @@ Apri http://localhost:5199. Senza Firebase l'app gira in **modalità locale**: i
 4. L'indirizzo sarà `https://TUO-UTENTE.github.io/ricette-spesa/`.
 5. In Firebase: **Authentication → Impostazioni → Domini autorizzati → Aggiungi dominio** → `TUO-UTENTE.github.io`.
 
-## 4. Primo accesso e invito di Elisa
+## 4. Primo accesso e invito
 
-1. Matteo apre l'app, accede con Google e tocca **Crea una nuova Casa**.
-2. In **Impostazioni** (rotellina in Home) compare il **codice di invito**: tocca **Condividi link** e mandalo a Elisa.
-3. Elisa apre il link, accede con il suo account Google e tocca **Entra nella Casa**.
+1. Apri l'app, accedi con Google e tocca **Crea una nuova Casa**.
+2. In **Impostazioni** (rotellina in Home) compare il **codice di invito**: tocca **Condividi link** e mandalo a chi vuoi invitare.
+3. La persona invitata apre il link, accede con il suo account Google e tocca **Entra nella Casa**.
    Da quel momento lista, ricette e carte sono condivise e si aggiornano in tempo reale.
 
 Per installarla sul telefono: dal browser, menu → **Aggiungi a schermata Home**.

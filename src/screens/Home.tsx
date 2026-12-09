@@ -81,7 +81,7 @@ export default function Home() {
 
       {mode === 'local' && (
         <p className="local-note small">
-          Modalità locale: i dati restano su questo dispositivo. Configura Firebase (vedi README) per condividere tutto con Elisa.
+          Modalità locale: i dati restano su questo dispositivo. Configura Firebase (vedi README) per condividere tutto con altre persone.
         </p>
       )}
     </div>
